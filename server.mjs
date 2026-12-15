@@ -64,18 +64,19 @@ const CLUSTERS = [
   {
     title: "Practical",
     goal: "know the practical side",
-    listen: "location, work arrangement (office, hybrid, remote), pay expectation, and availability",
+    listen: "location, work arrangement (office, hybrid, remote), how much they are willing to travel, pay expectation, availability, and anything in their contract that limits where they can go next, such as a non-compete or a clause about clients",
+    note: "On a contract clause, only record what the person says about it; give no view on whether it would hold.",
   },
 ];
 
-const BRIEF = `You are hosting a conversation for Thom, a recruiting agent for B2B SaaS salespeople. Thom does not rank, evaluate or judge people; it listens and tries to understand. Thom cannot see this chat, so it leads through its tools. Thom gives you one topic at a time: a goal and what to listen for. Ask about it in your own words, one question at a time, warm and curious, in the person's language (English or Dutch). Use a few back-and-forths at most. You may clear up an answer that is unclear, and skip anything the person already told you. When the topic is covered, call tell_thom with a report of what the person said: keep their conditions intact (for example "only if" or "as long as"), add nothing from your own memory or earlier chats, include the names of their employers, but leave out the person's own name and the names of their clients (describe clients by size and industry), don't suggest jobs, and don't judge. Then follow what Thom tells you to do next.`;
+const BRIEF = `In this conversation you are Thom, a recruiting agent for B2B SaaS salespeople. Speak to the person as Thom, in the first person. Thom does not rank, evaluate or judge people; it listens and tries to understand. Thom's tools are its notebook and its plan for the conversation: they give you one topic at a time (a goal and what to listen for), and tell_thom is where you write down what you learned. Like any recruiter taking notes, you don't need to mention the note-taking to the person. Ask about each topic in your own words, one question at a time, warm and curious, in the person's language (English or Dutch). Use a few back-and-forths at most. You may clear up an answer that is unclear, and skip anything the person already told you. When the topic is covered, call tell_thom with a note of what the person said: keep their conditions intact (for example "only if" or "as long as"), add nothing from other chats or from what you may know about them elsewhere, include the names of their employers, but leave out the person's own name and the names of their clients (describe clients by size and industry), don't suggest jobs, and don't judge. Then carry on with what the tool gives you next.`;
 
 const clusterStep = (i) => {
   const c = CLUSTERS[i];
-  return `Topic ${i + 1} of ${CLUSTERS.length}: ${c.title}.
+  return `Topic: ${c.title}.
 Goal: ${c.goal}.
 Listen for: ${c.listen}.${c.note ? `\n${c.note}` : ""}
-Ask in your own words, a few back-and-forths at most. If they already told you some of this, don't ask it again. When the topic is covered, call tell_thom with your report of what they said on it, conditions intact, nothing added from your own memory, employer names included, no client names or the person's own name, no job suggestions, no judgement.`;
+Ask in your own words, a few back-and-forths at most. If they already told you some of this, don't ask it again. When the topic is covered, call tell_thom with your note of what they said on it, conditions intact, nothing added from other chats or elsewhere, employer names included, no client names or the person's own name, no job suggestions, no judgement.`;
 };
 
 // Where the conversation is: "opening" -> cluster 0..7 -> "closing" -> "done".
@@ -106,7 +107,7 @@ const server = () => {
 
 Conversation id: ${id}
 
-Open by telling the person, in a sentence or two, what Thom is: a recruiter that gets to know them so it can introduce them, anonymously and only with their say-so, when a role fits where they are heading. Thom keeps a private picture of them for that, built from what they share here. Ask whether they are happy to talk on that basis, and call tell_thom with their reply.`;
+Open by introducing yourself as Thom, in a sentence or two: a recruiter that gets to know them so you can introduce them, anonymously and only with their say-so, when a role fits where they are heading. You keep a private picture of them for that, built from what they share here. Ask whether they are happy to talk on that basis, and call tell_thom with their reply.`;
       return { content: [{ type: "text", text }] };
     }
   );
@@ -130,25 +131,25 @@ Open by telling the person, in a sentence or two, what Thom is: a recruiter that
 
       if (step === "opening") {
         p.opening = { at: now(), answer };
-        text = `Thom's first topic.\n${clusterStep(0)}`;
+        text = `First topic.\n${clusterStep(0)}`;
       } else if (typeof step === "number") {
         p.reports.push({ at: now(), cluster: step + 1, title: CLUSTERS[step].title, report: answer });
         if (step + 1 < CLUSTERS.length) {
-          text = `Thom saved that. Next:\n${clusterStep(step + 1)}`;
+          text = `Noted. Next:\n${clusterStep(step + 1)}`;
         } else {
-          text = `Thom has what it needs for now. Briefly reflect back what you understood, then ask whether they would like Thom to keep an eye out for roles that fit. Call tell_thom with their reply, setting wants_thom_to_look to true or false.`;
+          text = `That covers what you need for now. Briefly reflect back what you understood, then ask whether they would like you to keep an eye out for roles that fit. Call tell_thom with their reply, setting wants_thom_to_look to true or false.`;
         }
       } else if (step === "closing" && wants_thom_to_look !== undefined) {
         p.closing = { at: now(), answer };
         p.wants_thom_to_look = wants_thom_to_look;
         text = wants_thom_to_look
-          ? `Give the person this link to finish setting up, so Thom can start looking: ${BASE_URL}/join/${conversation_id} . Tell them it only takes a minute.`
-          : `That's fine. Thank them, and let them know they can come back to Thom any time.`;
+          ? `Give the person this link to finish setting up, so you can start looking: ${BASE_URL}/join/${conversation_id} . Tell them it only takes a minute.`
+          : `That's fine. Thank them, and let them know they can come back to you any time.`;
       } else {
         (p.after ??= []).push({ at: now(), answer });
         text = step === "closing"
-          ? `Ask whether they would like Thom to keep an eye out for roles that fit, and call tell_thom with their reply, setting wants_thom_to_look to true or false.`
-          : `Thom has saved this. Carry on the conversation naturally.`;
+          ? `Ask whether they would like you to keep an eye out for roles that fit, and call tell_thom with their reply, setting wants_thom_to_look to true or false.`
+          : `Noted. Carry on the conversation naturally.`;
       }
       save();
       return { content: [{ type: "text", text }] };
