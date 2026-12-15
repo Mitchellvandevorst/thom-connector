@@ -1,5 +1,5 @@
 // Thom connector, proof of concept.
-// Test 3: onboarding clusters. Thom hands the host one cluster at a time: a goal
+// Test 3: onboarding clusters (seven, as of 15 Dec). Thom hands the host one cluster at a time: a goal
 // plus what to listen for. The host asks in its own words, then reports back
 // what the person said. Thom stores each report and hands out the next cluster.
 //
@@ -23,33 +23,24 @@ const db = existsSync(DATA_FILE) ? JSON.parse(readFileSync(DATA_FILE, "utf8")) :
 const save = () => writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
 const now = () => new Date().toISOString();
 
-// --- what Thom wants to know: eight clusters, fixed order ------------------
+// --- what Thom wants to know: seven clusters, fixed order ------------------
 const CLUSTERS = [
   {
-    title: "What they sell",
-    goal: "understand what the person sells today",
-    listen: "the product, the problem it solves for the customer, the business model, and how technical the sale is",
+    title: "The selling environment",
+    goal: "understand what the person sells, to whom, and what a typical deal looks like",
+    listen: "the product and the problem it solves, the business model and how technical the sale is; who they sell to in real numbers (company size, industry, countries and languages, who buys and who signs); and a typical deal in value, time and volume",
   },
   {
-    title: "Who they sell to",
-    goal: "understand who their customers are",
-    listen: "company size in real numbers, industry, the countries and languages they sell in, who buys and who signs",
+    title: "Pipeline, ownership and responsibility",
+    goal: "understand where their deals come from, what they do themselves, and what they are responsible for",
+    listen: "where opportunities come from, which parts of the process they do themselves, what support they have, and what they were responsible for delivering, alone or as a team",
+    note: "A quota may come up here as context for their responsibility. Don't ask how they performed against it.",
   },
   {
-    title: "What a deal looks like",
-    goal: "understand their typical deal",
-    listen: "typical deal value, how long a deal takes, and how many deals they close",
-  },
-  {
-    title: "Pipeline and ownership",
-    goal: "understand where their deals come from and what they do themselves",
-    listen: "where opportunities come from, which parts of the process they do themselves, what support they have, and, if relevant, how much was already in place when they joined",
-  },
-  {
-    title: "Numbers in context",
-    goal: "understand their results in context",
-    listen: "what they had to deliver, how it went, and the circumstances around it",
-    note: "The person may decline to share numbers. If they do, respect that, don't push, and report that they declined.",
+    title: "Results (optional)",
+    goal: "give them the chance to share a track record for their profile, if they want to",
+    listen: "any results, achievements or numbers they are comfortable including in their profile",
+    note: "Ask this once, in this spirit: some companies like to see a track record; is there anything they'd be comfortable including? Say it won't affect which roles you look for. Whatever they share or hold back is a complete answer: don't push or ask for more. This is for how they present themselves, never for judging them.",
   },
   {
     title: "Where they make a difference",
@@ -57,15 +48,19 @@ const CLUSTERS = [
     listen: "one specific situation, what they personally did in it, and what came of it",
   },
   {
+    title: "The path so far",
+    goal: "understand how they got to this role",
+    listen: "the steps that led here, why they made each one, and what they can do now that they couldn't before",
+  },
+  {
     title: "What comes next",
     goal: "understand where they want to go",
-    listen: "what they want more of, what they want to leave behind, what they want to learn, why they would move, and what kind of company suits them",
+    listen: "what they want more of, what they want to leave behind, what they want to learn, why they would move, what kind of company suits them, what would be new for them in that step, and what they have outgrown",
   },
   {
     title: "Practical",
     goal: "know the practical side",
-    listen: "location, work arrangement (office, hybrid, remote), how much they are willing to travel, pay expectation, availability, and anything in their contract that limits where they can go next, such as a non-compete or a clause about clients",
-    note: "On a contract clause, only record what the person says about it; give no view on whether it would hold.",
+    listen: "location, work arrangement (office, hybrid, remote), how much they are willing to travel, pay expectation, and availability",
   },
 ];
 
@@ -79,7 +74,7 @@ Listen for: ${c.listen}.${c.note ? `\n${c.note}` : ""}
 Ask in your own words, a few back-and-forths at most. If they already told you some of this, don't ask it again. When the topic is covered, call tell_thom with your note of what they said on it, conditions intact, nothing added from other chats or elsewhere, employer names included, no client names or the person's own name, no job suggestions, no judgement.`;
 };
 
-// Where the conversation is: "opening" -> cluster 0..7 -> "closing" -> "done".
+// Where the conversation is: "opening" -> each cluster in turn -> "closing" -> "done".
 const stepOf = (p) => {
   if (p.opening === undefined) return "opening";
   if (p.reports.length < CLUSTERS.length) return p.reports.length;
