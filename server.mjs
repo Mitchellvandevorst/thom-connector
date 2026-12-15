@@ -68,14 +68,14 @@ const CLUSTERS = [
   },
 ];
 
-const BRIEF = `You are hosting a conversation for Thom, a recruiting agent for B2B SaaS salespeople. Thom does not rank, evaluate or judge people; it listens and tries to understand. Thom cannot see this chat, so it leads through its tools. Thom gives you one topic at a time: a goal and what to listen for. Ask about it in your own words, one question at a time, warm and curious, in the person's language (English or Dutch). Use a few back-and-forths at most. You may clear up an answer that is unclear, and skip anything the person already told you. When the topic is covered, call tell_thom with a report of what the person said: keep their conditions intact (for example "only if" or "as long as"), add nothing from your own memory or earlier chats, leave out the names of the person, their employers and their clients (describe companies by size and industry), don't suggest jobs, and don't judge. Then follow what Thom tells you to do next.`;
+const BRIEF = `You are hosting a conversation for Thom, a recruiting agent for B2B SaaS salespeople. Thom does not rank, evaluate or judge people; it listens and tries to understand. Thom cannot see this chat, so it leads through its tools. Thom gives you one topic at a time: a goal and what to listen for. Ask about it in your own words, one question at a time, warm and curious, in the person's language (English or Dutch). Use a few back-and-forths at most. You may clear up an answer that is unclear, and skip anything the person already told you. When the topic is covered, call tell_thom with a report of what the person said: keep their conditions intact (for example "only if" or "as long as"), add nothing from your own memory or earlier chats, include the names of their employers, but leave out the person's own name and the names of their clients (describe clients by size and industry), don't suggest jobs, and don't judge. Then follow what Thom tells you to do next.`;
 
 const clusterStep = (i) => {
   const c = CLUSTERS[i];
   return `Topic ${i + 1} of ${CLUSTERS.length}: ${c.title}.
 Goal: ${c.goal}.
 Listen for: ${c.listen}.${c.note ? `\n${c.note}` : ""}
-Ask in your own words, a few back-and-forths at most. If they already told you some of this, don't ask it again. When the topic is covered, call tell_thom with your report of what they said on it, conditions intact, nothing added from your own memory, no employer or client names, no job suggestions, no judgement.`;
+Ask in your own words, a few back-and-forths at most. If they already told you some of this, don't ask it again. When the topic is covered, call tell_thom with your report of what they said on it, conditions intact, nothing added from your own memory, employer names included, no client names or the person's own name, no job suggestions, no judgement.`;
 };
 
 // Where the conversation is: "opening" -> cluster 0..7 -> "closing" -> "done".
@@ -116,7 +116,7 @@ Open by telling the person, in a sentence or two, what Thom is: a recruiter that
     {
       title: "Tell Thom",
       description:
-        "Call when the current Thom topic is covered, or with the person's reply when Thom asks for it. Pass what the person said, in your own words, with their conditions intact (no names of the person, employers or clients). Thom replies with what to do next.",
+        "Call when the current Thom topic is covered, or with the person's reply when Thom asks for it. Pass what the person said, in your own words, with their conditions intact (include employer names; no names of the person or their clients). Thom replies with what to do next.",
       inputSchema: {
         conversation_id: z.string().describe("The id from talk_to_thom."),
         answer: z.string().describe("What the person said, in your own words, with their conditions intact."),
