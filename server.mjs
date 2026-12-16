@@ -3,13 +3,16 @@
 // plus what to listen for. The host asks in its own words, then reports back
 // what the person said. Thom stores each report and hands out the next cluster.
 //
-// Thom has no AI of its own here: the clusters come in a fixed order and Thom
-// only stores the reports. Understanding and wording stay with the host.
+// Small test brain (16 Dec): after each topic Thom reads the host's note with one
+// Claude call. If a part of the topic is still open, Thom sends the host back once
+// for that one part; otherwise it moves on. Fixed order, no database.
 
 import express from "express";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { z } from "zod";
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
@@ -77,9 +80,46 @@ Ask in your own words, a few back-and-forths at most. If they already told you s
 // Where the conversation is: "opening" -> each cluster in turn -> "closing" -> "done".
 const stepOf = (p) => {
   if (p.opening === undefined) return "opening";
-  if (p.reports.length < CLUSTERS.length) return p.reports.length;
+  const done = p.reports.filter((r) => r.done).length;
+  if (done < CLUSTERS.length) return done;
   if (p.wants_thom_to_look === undefined) return "closing";
   return "done";
+};
+
+// --- Thom's small brain: is a part of this topic still open? -------------
+const anthropic = new Anthropic(); // ANTHROPIC_API_KEY from the environment
+const MODEL = "claude-opus-5-5";
+const Check = z.object({
+  complete: z.boolean(),
+  missing: z.string().describe("If not complete: the one part still open, as a short instruction for the interviewer. Empty if complete."),
+});
+
+const checkTopic = async (p, i) => {
+  const c = CLUSTERS[i];
+  const earlier = p.reports.filter((r) => r.cluster !== i + 1)
+    .map((r) => `${r.title}: ${r.report}${r.followup ? ` ${r.followup.answer}` : ""}`).join("\n\n");
+  const note = p.reports.find((r) => r.cluster === i + 1).report;
+  const res = await anthropic.messages.parse({
+    model: MODEL,
+    max_tokens: 4000,
+    output_config: { effort: "low", format: zodOutputFormat(Check) },
+    system: "You are Thom, a recruiting agent for B2B SaaS salespeople. You never rank or judge people; you listen and try to understand them. An interviewer talks with the person for you, one topic at a time, and gives you a note after each topic. You decide whether the topic is covered or whether one part of it is still open.",
+    messages: [{
+      role: "user",
+      content: `Topic: ${c.title}
+Goal: ${c.goal}
+Listen for: ${c.listen}${c.note ? `\n${c.note}` : ""}
+
+Earlier notes from this conversation:
+${earlier || "(none)"}
+
+The interviewer's note on this topic:
+${note}
+
+Is a part of what this topic listens for still open, meaning the person has not addressed it in this note or the earlier notes? Something the person declined, or said doesn't apply, is addressed. If a part is open, name the single most useful one. Otherwise the topic is complete.`,
+    }],
+  });
+  return res.parsed_output;
 };
 
 const server = () => {
@@ -128,11 +168,29 @@ Open by introducing yourself as Thom, in a sentence or two: a recruiter that get
         p.opening = { at: now(), answer };
         text = `First topic.\n${clusterStep(0)}`;
       } else if (typeof step === "number") {
-        p.reports.push({ at: now(), cluster: step + 1, title: CLUSTERS[step].title, report: answer });
+        let r = p.reports.find((x) => x.cluster === step + 1);
+        if (!r) {
+          r = { at: now(), cluster: step + 1, title: CLUSTERS[step].title, report: answer };
+          p.reports.push(r);
+          try {
+            const check = await checkTopic(p, step);
+            if (check && !check.complete && check.missing) {
+              r.asked_back = check.missing;
+              save();
+              return { content: [{ type: "text", text: `Noted. Before the next topic, one part is still open: ${check.missing}. Ask about it in your own words, then call tell_thom with what they said.` }] };
+            }
+          } catch (e) {
+            r.check_error = String(e?.message || e);
+            console.error("check failed:", r.check_error);
+          }
+        } else {
+          r.followup = { at: now(), answer };
+        }
+        r.done = true;
         if (step + 1 < CLUSTERS.length) {
           text = `Noted. Next:\n${clusterStep(step + 1)}`;
         } else {
-          text = `That covers what you need for now. Briefly reflect back what you understood, then ask whether they would like you to keep an eye out for roles that fit. Call tell_thom with their reply, setting wants_thom_to_look to true or false.`;
+          text = `That covers what you need for now. Thank them in a sentence, in your own words, and ask whether they would like you to keep an eye out for roles that fit. Call tell_thom with their reply, setting wants_thom_to_look to true or false.`;
         }
       } else if (step === "closing" && wants_thom_to_look !== undefined) {
         p.closing = { at: now(), answer };
@@ -179,7 +237,7 @@ app.get("/join/:id", (req, res) => {
 app.get("/profiles", (req, res) => {
   if (req.query.key !== VIEW_KEY) return res.status(404).end();
   const esc = (x = "") => String(x).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-  const block = (label, n) => `<h3>${label}</h3>${n ? `<p><small>${n.at}</small><br>${esc(n.answer ?? n.report)}</p>` : "<p><i>Not reached.</i></p>"}`;
+  const block = (label, n) => `<h3>${label}</h3>${n ? `<p><small>${n.at}</small><br>${esc(n.answer ?? n.report)}</p>` : "<p><i>Not reached.</i></p>"}${n?.asked_back ? `<p><b>Thom sent the host back for:</b> ${esc(n.asked_back)}</p>${n.followup ? `<p><small>${n.followup.at}</small><br>${esc(n.followup.answer)}</p>` : "<p><i>No follow-up received.</i></p>"}` : ""}${n?.check_error ? `<p><b>Thom's check failed:</b> ${esc(n.check_error)}</p>` : ""}`;
   const runs = Object.entries(db).sort((a, b) => b[1].created.localeCompare(a[1].created)).map(([id, p]) => {
     const status = [
       p.wants_thom_to_look === true ? "wants Thom to look" : p.wants_thom_to_look === false ? "said no to looking" : "",

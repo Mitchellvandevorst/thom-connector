@@ -5,7 +5,7 @@ and receive a usable profile? Two tools: `talk_to_thom` (opens, asks consent) an
 
 - MCP endpoint: `/mcp` (Streamable HTTP, no auth)
 - Runs received, per cluster: `/profiles?key=$VIEW_KEY` (lost on every redeploy or restart: no disk)
-- Env: `PORT`, `VIEW_KEY`, `DATA_FILE` (default `./profiles.json`)
+- Env: `PORT`, `VIEW_KEY`, `DATA_FILE` (default `./profiles.json`), `ANTHROPIC_API_KEY` (Thom's check after each topic)
 
 ```bash
 npm install && npm start
