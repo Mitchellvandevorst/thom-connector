@@ -177,7 +177,7 @@ Open by introducing yourself as Thom, in a sentence or two: a recruiter that get
             if (check && !check.complete && check.missing) {
               r.asked_back = check.missing;
               save();
-              return { content: [{ type: "text", text: `Noted. Before the next topic, one part is still open: ${check.missing}. Ask about it in your own words, then call tell_thom with what they said.` }] };
+              return { content: [{ type: "text", text: `Noted. Before the next topic, one part is still open: ${check.missing.trim().replace(/[.]+$/, "")}. Ask about it in your own words, then call tell_thom with what they said.` }] };
             }
           } catch (e) {
             r.check_error = String(e?.message || e);
