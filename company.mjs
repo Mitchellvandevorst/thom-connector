@@ -16,15 +16,15 @@ const FIRST = [
   {
     title: "The opportunity",
     goal: "identify the company, specific role and reason the role exists",
-    listen: "current open/approved hiring intention, title or working title, broad mandate, reason for hiring (replacement, expansion, new market, building a function), relevant product/market/team if already known",
+    listen: "title or working title, broad mandate, reason for hiring (replacement, expansion, new market, building a function), relevant product/market/team if already known",
     shared: "identity, business direction where genuinely company-wide",
-    role: "hiring decision, mandate, relevant scope, role title, why now",
-    essential: "company and identifiable genuine available opening, current approval, broad commercial responsibility and applicable team/product/market context",
-    optional: "detailed business strategy, exact headcount, approval workflow",
+    role: "mandate, relevant scope, role title, why now",
+    essential: "company and identifiable opening, broad commercial responsibility and applicable team/product/market context",
+    optional: "detailed business strategy, exact headcount",
     opening: "“Who are you looking to bring into the business, and what would you like them to take ownership of?”",
-    ifNeeded: "hiring approval unclear: “Is this a role you’re ready to hire for now, or still exploring?”; mandate unclear: “Would they be taking over an existing approach or building something new?”; scope ambiguous: “Which part of the business would they join?”; title inconsistent: “When you say Head of Sales, would they mainly sell themselves, lead a team, or combine the two?”",
-    skip: "role is identified, its current availability explicitly established, and mandate/scope understood from input and prior answers",
-    done: "Thom can explain why a person is being hired, in what capacity and for which part of the business, without inference about an approved hire",
+    ifNeeded: "mandate unclear: “Would they be taking over an existing approach or building something new?”; scope ambiguous: “Which part of the business would they join?”; title inconsistent: “When you say Head of Sales, would they mainly sell themselves, lead a team, or combine the two?”",
+    skip: "role is identified, and mandate/scope understood from input and prior answers",
+    done: "Thom can explain why a person is being hired, in what capacity and for which part of the business",
   },
   {
     title: "The selling environment",
@@ -87,7 +87,7 @@ const FIRST = [
     essential: "employer-confirmed credible package/range (base and OTE when applicable) and applicable location/work arrangement; resolve material practical restrictions",
     optional: "benefits, equity, commission details, exact start day or travel percentages unless important. Do not assume remote means work from any country",
     opening: "“What would the practical offer for this role look like?”",
-    ifNeeded: "package: “Is that amount base salary or total OTE?” / “What annual base and OTE range is approved?”; work arrangement: “How often is someone actually expected to be in the office?”; language: “Which language would they use in customer negotiations?”; travel: “How much travel is this role expected to involve?”; timing: “How flexible are you on someone’s notice period?”",
+    ifNeeded: "package: “Is that amount base salary or total OTE?”; work arrangement: “How often is someone actually expected to be in the office?”; language: “Which language would they use in customer negotiations?”; travel: “How much travel is this role expected to involve?”; timing: “How flexible are you on someone’s notice period?”",
     skip: "current package, applicable location/work arrangement and material practical restrictions are established; explicitly confirm current offer/scope where source or inherited assumptions are material",
     done: "Thom can accurately communicate the opportunity and apply confirmed practical constraints without treating unknowns or exceptions as exclusions",
   },
@@ -99,13 +99,13 @@ const NEXT = [
     title: "The opportunity",
     goal: "identify the new vacancy and its relationship to known company context",
     reuse: "company identity, confirmed business context and known team/product map",
-    establish: "new opening/working title, approval, role mandate and applicable team/product/market; why now if material. Confirm whether it is genuinely a new opening or an update to a current one",
-    essential: "new role identity, availability and scope/mandate",
+    establish: "new opening/working title, role mandate and applicable team/product/market; why now if material. Confirm whether it is genuinely a new opening or an update to a current one",
+    essential: "new role identity and scope/mandate",
     optional: "detailed rationale and headcount plans",
     opening: "“What’s the new role you’d like me to look for?”",
-    ifNeeded: "“Is this another opening in the same team, or a different commercial responsibility?”; “Is it ready to hire for now?”; “Are you adding capacity to the existing approach, or setting up something new?”; if duplicate ambiguity: “Is this a separate vacancy or a change to the role we already have open?”",
-    skip: "new role is identified and the employer has established current availability and mandate/scope",
-    done: "Thom has a distinct, approved role with known relationship to the company context",
+    ifNeeded: "“Is this another opening in the same team, or a different commercial responsibility?”; “Are you adding capacity to the existing approach, or setting up something new?”; if duplicate ambiguity: “Is this a separate vacancy or a change to the role we already have open?”",
+    skip: "new role is identified and its mandate/scope is established",
+    done: "Thom has a distinct role with known relationship to the company context",
   },
   {
     title: "The selling environment",
@@ -159,11 +159,11 @@ const NEXT = [
     title: "Practical",
     goal: "establish the new role's current practical offer without re-asking shared policies",
     reuse: "current relevant company office policy, language environment, benefits and contact/booking details if their role scope still applies",
-    establish: "new role's actual approved annual base/OTE (currency and basis), applicable location/work arrangement and material language, travel and timing restrictions. Pay from another role is not automatically applicable",
+    establish: "new role's actual annual base/OTE (currency and basis), applicable location/work arrangement and material language, travel and timing restrictions. Pay from another role is not automatically applicable",
     essential: "employer-confirmed package/range and location/work arrangement; material role-specific practical constraints clarified",
     optional: "detailed benefits, commission mechanics and exact dates unless material",
     opening: "“What package are you offering for this role, and does it follow the same working arrangement as before?”",
-    ifNeeded: "“Is the existing package also approved for this opening?”; “Does the same office arrangement apply to this team?”; “What language would someone need for customer negotiations here?”; “Does the new territory involve additional travel?”; “Would a longer notice period be acceptable?”",
+    ifNeeded: "“Does the existing package also apply to this opening?”; “Does the same office arrangement apply to this team?”; “What language would someone need for customer negotiations here?”; “Does the new territory involve additional travel?”; “Would a longer notice period be acceptable?”",
     skip: "exact applicable package and work conditions are already confirmed for this vacancy, with material restrictions known",
     done: "Thom can present the offer accurately and apply only confirmed unconditional structured constraints; preserve exceptions as notes",
   },
@@ -266,7 +266,7 @@ ${context(p, i + 1)}
 The interviewer's note on this topic:
 ${note}
 
-Is one of the things Thom needs for this topic still missing or contradicted? A job description, ad or document is enough, except that whether the opening is approved now, the pay, and the location and working arrangement need the company's own word, not only a document or an earlier role. Things that can stay unknown may stay unknown. Something the company said doesn't apply, has no particular requirement for, or hasn't decided yet, is answered: leave it open. If one thing is missing, name the single most useful one as a short instruction for the interviewer. Otherwise the topic is complete.`,
+Is one of the things Thom needs for this topic still missing or contradicted? A job description, ad or document is enough, except that the pay and the location and working arrangement need the company's own word, not only a document or an earlier role. Things that can stay unknown may stay unknown. Something the company said doesn't apply, has no particular requirement for, or hasn't decided yet, is answered: leave it open. If one thing is missing, name the single most useful one as a short instruction for the interviewer. Otherwise the topic is complete.`,
     }],
   });
   return res.parsed_output;
@@ -287,7 +287,7 @@ const checkReady = async (anthropic, model, p) => {
       role: "user",
       content: `${context(p)}
 
-Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable approved opening; the role's mandate and selling context; ownership and support; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; no material contradiction left. A job description, ad or document is enough for these, except that the approval, the package and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact.`,
+Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening; the role's mandate and selling context; ownership and support; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; no material contradiction left. A job description, ad or document is enough for these, except that the package and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact.`,
     }],
   });
   return res.parsed_output;
