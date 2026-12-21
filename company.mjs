@@ -58,7 +58,7 @@ const FIRST = [
     listen: "commercial maturity, leadership and team structure, autonomy, coaching, established versus unbuilt processes, the role's learning or development options, material limitations. Distinguish actual practice, approved future responsibilities and conditional ambitions",
     shared: "company-wide policies or circumstances explicitly established; product/team-specific commercial maturity, management and resources",
     role: "reporting line, applicable support, autonomy, relevant progression",
-    essential: "enough to characterize the work environment and disclose material limitations (e.g. first hire without coaching; established team; manager with no direct reports), and the growth and development the role offers (or that it offers none), distinguishing what is in place, planned or conditional",
+    essential: "who the role reports to, enough to characterize the work environment and disclose material limitations (e.g. first hire without coaching; established team; manager with no direct reports), and the growth and development the role offers (or that it offers none), distinguishing what is in place, planned or conditional",
     optional: "funding stage, runway, exact headcount, detailed training plan",
     opening: "“What sort of commercial team would this person be joining?”",
     ifNeeded: "structure/maturity unclear: “How established is the way your team sells today?”; support/development material: “Who would they learn from or work alongside?”; speculative progression: “Is that opportunity to lead a team already planned, or dependent on how the business grows?”",
@@ -136,7 +136,7 @@ const NEXT = [
     goal: "establish the new role's applicable working environment and credible development context",
     reuse: "confirmed company-level facts and relevant team structure, leadership, coaching and commercial maturity; not unrelated teams or old aspirations",
     establish: "new reporting context, support or maturity differences, commitments and material limitations",
-    essential: "actual environment and material limitations, and the growth and development the role offers (or that it offers none), distinguishing what is in place, planned or conditional",
+    essential: "who the role reports to, actual environment and material limitations, and the growth and development the role offers (or that it offers none), distinguishing what is in place, planned or conditional",
     optional: "funding",
     opening: "“Would they join the same team and leadership setup, or is this a different environment?”",
     ifNeeded: "“Who would they report to or learn from in this team?”; “Is the new team already operating, or would they help establish it?”; “Is that future management opportunity already approved or conditional?”",
@@ -287,7 +287,7 @@ const checkReady = async (anthropic, model, p) => {
       role: "user",
       content: `${context(p)}
 
-Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening with a working title; for a company Thom didn't know before, its rough size and roughly where it is heading in the next year or two; the role's mandate and selling context, including the size of the customer companies, an indicative deal size range, a rough sales cycle length and a rough deal volume ("not known yet" counts as an answer); the growth and development the role offers; ownership and support; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; the language used with customers; when they'd like someone to start and how flexible they are on notice period; no material contradiction left. A job description, ad or document is enough for these, except that the real requirements and flexibility, the package, and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact.`,
+Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening with a working title; for a company Thom didn't know before, its rough size and roughly where it is heading in the next year or two; the role's mandate and selling context, including the size of the customer companies, an indicative deal size range, a rough sales cycle length and a rough deal volume ("not known yet" counts as an answer); the growth and development the role offers; ownership and support; who the role reports to; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; the language used with customers; when they'd like someone to start and how flexible they are on notice period; no material contradiction left. A job description, ad or document is enough for these, except that the real requirements and flexibility, the package, and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact.`,
     }],
   });
   return res.parsed_output;
