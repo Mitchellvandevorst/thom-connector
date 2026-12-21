@@ -15,6 +15,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { companyServer, COMPANY_TOPICS } from "./company.mjs";
 
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || "./profiles.json";
@@ -224,13 +225,34 @@ app.post("/mcp", async (req, res) => {
 });
 app.get("/mcp", (_req, res) => res.status(405).end());
 
+// Company and role onboarding test: a separate connector, same two tools.
+app.post("/company/mcp", async (req, res) => {
+  const s = companyServer({ db, save, now, randomUUID, anthropic, model: MODEL, baseUrl: BASE_URL });
+  const t = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  res.on("close", () => { t.close(); s.close(); });
+  await s.connect(t);
+  await t.handleRequest(req, res, req.body);
+});
+app.get("/company/mcp", (_req, res) => res.status(405).end());
+
+// Test job ad for the company link test (invented company).
+const SENDARA_AD = readFileSync(new URL("./ads/sendara.html", import.meta.url), "utf8");
+app.get("/ads/sendara", (_req, res) => res.type("html").send(SENDARA_AD));
+
 // The link the candidate receives. Records that it was opened.
 app.get("/join/:id", (req, res) => {
   const p = db[req.params.id];
   if (!p) return res.status(404).send("Link not found.");
   (p.link_opened ??= []).push(now());
   save();
-  res.send(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Talk to Thom</title><style>body{font:17px system-ui;max-width:520px;margin:4em auto;padding:0 1.2em;line-height:1.5}</style><h1>Thom will keep an eye out for you</h1><p>This is where you would create your Thom account: sign in with LinkedIn, add WhatsApp and email, and agree to the terms.</p><p><em>Test version: account creation is not live yet. Your click has been recorded.</em></p>`);
+  const head = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Talk to Thom</title><style>body{font:17px system-ui;max-width:520px;margin:4em auto;padding:0 1.2em;line-height:1.5}</style>`;
+  if (p.side === "company") {
+    const body = p.known
+      ? `<p>This is where you would activate this role: confirm that your booking link still applies, and start the search. Your company account, terms and channels are already set up.</p>`
+      : `<p>This is where you would verify your company email, accept the terms and fee, choose how Thom reaches you, add your booking link, and start the search.</p>`;
+    return res.send(`${head}<h1>Thom will start looking for this role</h1>${body}<p><em>Test version: activation is not live yet. Your click has been recorded.</em></p>`);
+  }
+  res.send(`${head}<h1>Thom will keep an eye out for you</h1><p>This is where you would create your Thom account: sign in with LinkedIn, add WhatsApp and email, and agree to the terms.</p><p><em>Test version: account creation is not live yet. Your click has been recorded.</em></p>`);
 });
 
 // For Mitch: read what Thom received, per run and per cluster. /profiles?key=VIEW_KEY
@@ -239,13 +261,17 @@ app.get("/profiles", (req, res) => {
   const esc = (x = "") => String(x).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   const block = (label, n) => `<h3>${label}</h3>${n ? `<p><small>${n.at}</small><br>${esc(n.answer ?? n.report)}</p>` : "<p><i>Not reached.</i></p>"}${n?.asked_back ? `<p><b>Thom sent the host back for:</b> ${esc(n.asked_back)}</p>${n.followup ? `<p><small>${n.followup.at}</small><br>${esc(n.followup.answer)}</p>` : "<p><i>No follow-up received.</i></p>"}` : ""}${n?.check_error ? `<p><b>Thom's check failed:</b> ${esc(n.check_error)}</p>` : ""}`;
   const runs = Object.entries(db).sort((a, b) => b[1].created.localeCompare(a[1].created)).map(([id, p]) => {
+    const company = p.side === "company";
+    const topics = company ? (p.known ? COMPANY_TOPICS.NEXT : COMPANY_TOPICS.FIRST) : CLUSTERS;
+    const ready = p.readiness ? `<h3>Can Thom start looking?</h3>${p.readiness.checks.map((c) => `<p><small>${c.at}</small><br>${c.ready ? "Ready." : `Not ready. Missing: ${esc(c.question)}`}</p>`).join("")}${p.readiness.followup ? `<p><small>${p.readiness.followup.at}</small><br>${esc(p.readiness.followup.answer)}</p>` : ""}${p.readiness.check_error ? `<p><b>Check failed:</b> ${esc(p.readiness.check_error)}</p>` : ""}${p.readiness.done && !p.readiness.ready ? "<p><b>Not offered to start looking.</b></p>" : ""}` : "";
     const status = [
+      company ? `COMPANY${p.known ? ` (known: ${p.known}, subsequent role)` : " (first time)"}` : "",
       p.wants_thom_to_look === true ? "wants Thom to look" : p.wants_thom_to_look === false ? "said no to looking" : "",
       p.link_opened ? `link opened ${p.link_opened.length}x (first ${p.link_opened[0]})` : p.wants_thom_to_look ? "link not opened yet" : "",
     ].filter(Boolean).join(" · ");
-    const clusters = CLUSTERS.map((c, i) => block(`${i + 1}. ${esc(c.title)}`, (p.reports || []).find((r) => r.cluster === i + 1))).join("");
+    const clusters = topics.map((c, i) => block(`${i + 1}. ${esc(c.title)}`, (p.reports || []).find((r) => r.cluster === i + 1))).join("");
     const after = (p.after || []).map((n) => `<p><small>${n.at}</small><br>${esc(n.answer)}</p>`).join("");
-    return `<section><h2>${p.created} <small>${id}</small></h2><p>Host (user agent): <code>${esc(p.host) || "unknown"}</code></p>${status ? `<p><b>${status}</b></p>` : ""}${block("Opening reply", p.opening)}${clusters}${block("Keep an eye out?", p.closing)}${after ? `<h3>Other calls</h3>${after}` : ""}</section>`;
+    return `<section><h2>${p.created} <small>${id}</small></h2><p>Host (user agent): <code>${esc(p.host) || "unknown"}</code></p>${status ? `<p><b>${status}</b></p>` : ""}${block(company ? "Opening: what the company said and shared" : "Opening reply", p.opening)}${clusters}${ready}${block(company ? "Start looking?" : "Keep an eye out?", p.closing)}${after ? `<h3>Other calls</h3>${after}` : ""}</section>`;
   }).join("<hr>");
   res.send(`<!doctype html><meta charset=utf-8><title>Thom runs</title><style>body{font:15px system-ui;max-width:760px;margin:2em auto;padding:0 1em}h3{margin:1.2em 0 .2em;font-size:15px}p{margin:.2em 0;white-space:pre-wrap}small{color:#888;font-weight:normal}hr{margin:3em 0}</style><h1>Thom runs</h1><p><small>Stored on the server without a disk: a redeploy or restart wipes this page.</small></p>${runs || "<p>None yet.</p>"}`);
 });
