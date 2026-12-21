@@ -202,9 +202,10 @@ const topicText = (p, i) => {
   return `Topic: ${c.title}.
 Goal: ${c.goal}.
 Thom needs: ${c.essential}. Can stay unknown: ${c.optional}.
-${scope}
-If you need to ask, for example: ${c.opening} Only if needed: ${c.ifNeeded}.
-If what the company said or shared already covers what Thom needs here, don't ask: call tell_thom straight away with the note, saying where each point came from. Otherwise ask the one most useful question for the actual gap, a few back-and-forths at most. Capture anything they volunteer for a later topic in the note too. When the topic is understood, call tell_thom with your note: the company's own wording, conditions and exceptions intact, where each point came from and whom it applies to.`;
+First check what you already have. If what the company said or shared, or what Thom already knew, covers what Thom needs here, don't ask anything: call tell_thom straight away with your note. A job description is enough for this, except for the pay and the location and working arrangement, which need the company's own word. Things that can stay unknown are no reason to ask. Only if something Thom needs is really missing, ask the one most useful question for that gap, a few back-and-forths at most. If the company says something is undecided, that is an answer: leave it open.
+Background on this topic: ${scope}
+Example questions, only for a real gap: ${c.opening} ${c.ifNeeded}.
+Your note: the company's own wording, conditions and exceptions intact, where each point came from and whom it applies to, plus anything they volunteered for a later topic.`;
 };
 
 const CLOSE_ASK = `That's what I need for now. Thank them in a sentence, in your own words, and ask: Would you like me to start looking for people for this role? Don't recap. Call tell_thom with their reply, setting wants_thom_to_look to true or false.`;
@@ -232,7 +233,11 @@ What the company said and shared at the start (including any ad, document or pas
 ${p.opening?.answer || "(none)"}
 
 Earlier notes from this conversation:
-${notes || "(none)"}`;
+${notes || "(none)"}${p.readiness?.followup ? `
+
+Thom's last question after the six topics: ${p.readiness.asked}
+The interviewer's note on the company's answer:
+${p.readiness.followup.answer}` : ""}`;
 };
 
 const Check = z.object({
@@ -261,7 +266,7 @@ ${context(p, i + 1)}
 The interviewer's note on this topic:
 ${note}
 
-Is one of the things Thom needs for this topic still missing, contradicted, or resting only on an ad, a document or an earlier role where the company's own confirmation matters (such as whether the opening is approved now, the pay, the location and working arrangement)? Optional things may stay unknown. Something the company said doesn't apply, or has no particular requirement for, is answered. If one thing is missing, name the single most useful one as a short instruction for the interviewer. Otherwise the topic is complete.`,
+Is one of the things Thom needs for this topic still missing or contradicted? A job description, ad or document is enough, except that whether the opening is approved now, the pay, and the location and working arrangement need the company's own word, not only a document or an earlier role. Things that can stay unknown may stay unknown. Something the company said doesn't apply, has no particular requirement for, or hasn't decided yet, is answered: leave it open. If one thing is missing, name the single most useful one as a short instruction for the interviewer. Otherwise the topic is complete.`,
     }],
   });
   return res.parsed_output;
@@ -282,7 +287,7 @@ const checkReady = async (anthropic, model, p) => {
       role: "user",
       content: `${context(p)}
 
-Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough and these are established, confirmed by the company itself: an identifiable approved opening; the role's mandate and selling context; ownership and support; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; no material contradiction left. Optional details may stay unknown. If not, name the single question with the most impact.`,
+Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable approved opening; the role's mandate and selling context; ownership and support; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; no material contradiction left. A job description, ad or document is enough for these, except that the approval, the package and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact.`,
     }],
   });
   return res.parsed_output;
