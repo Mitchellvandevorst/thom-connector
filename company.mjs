@@ -19,7 +19,7 @@ const FIRST = [
     listen: "title or working title, broad mandate, reason for hiring (replacement, expansion, new market, building a function), relevant product/market/team if already known",
     shared: "identity, business direction where genuinely company-wide",
     role: "mandate, relevant scope, role title, why now",
-    essential: "company and identifiable opening with a working title (if there is no job description, settle one with the company: you may suggest one and ask whether it fits; don't invent one yourself), broad commercial responsibility and applicable team/product/market context",
+    essential: "company and identifiable opening with a working title (if there is no job description, settle one with the company: you may suggest one and ask whether it fits; don't invent one yourself), broad commercial responsibility and applicable team/product/market context, the rough size of the company (a rough headcount is enough), and roughly where the company is heading in the next year or two",
     optional: "detailed business strategy, exact headcount",
     opening: "“Who are you looking to bring into the business, and what would you like them to take ownership of?”",
     ifNeeded: "mandate unclear: “Would they be taking over an existing approach or building something new?”; scope ambiguous: “Which part of the business would they join?”; title inconsistent: “When you say Head of Sales, would they mainly sell themselves, lead a team, or combine the two?”",
@@ -32,8 +32,8 @@ const FIRST = [
     listen: "product and problem, target customer/segment, user/champion/buyer/signatory, deal type, indicative contract value (ACV or other basis), cycle and volume where useful, procurement/PoC/technical complexity, new market versus proven activity; for AM roles, portfolio and type of expansion/renewal",
     shared: "product and customer facts at explicitly named product/market scope; established selling context only where applicable",
     role: "assigned segment/territory, relevant transaction or portfolio, differences from the existing motion",
-    essential: "understand what is sold, to whom (including the size of the customer companies), an indicative deal size range (a rough range is enough), and the nature/complexity of the buying or account-development process",
-    optional: "exact figures, cycle/volume, pricing tiers, tools, competitors",
+    essential: "understand what is sold, to whom (including the size of the customer companies), an indicative deal size range (a rough range is enough), a rough sales cycle length, a rough deal volume (for example deals per year per seller; \"not known yet\" counts as an answer), and the nature/complexity of the buying or account-development process",
+    optional: "exact figures, exact cycle/volume, pricing tiers, tools, competitors",
     opening: "“What does a typical customer deal look like for the person joining this role?”",
     ifNeeded: "customer/problem unclear: “Who usually buys the product, and what problem are they trying to solve?”; complexity unclear: “What normally has to happen between the first conversation and a signed contract?”; deal economics materially ambiguous: “What sort of contract value and sales cycle are typical?”; new market: “Is that based on deals you have already done here, or what you expect in this market?”; account ownership: “What kinds of accounts and commercial transactions would they manage?”",
     skip: "applicable product, customer and transaction are already sufficiently grounded and there is no material uncertainty about this role",
@@ -112,7 +112,7 @@ const NEXT = [
     goal: "determine whether previously understood commercial context applies or the new person sells into a different environment",
     reuse: "applicable product/problem, target market, transaction ranges and complexity when expressly shared and current",
     establish: "assigned product/segment/territory and nature of customer buying or account transactions in the new role; differences, new products or new-market hypotheses",
-    essential: "applicable customer (including the size of the customer companies), product, an indicative deal size range (a rough range is enough) and transaction nature/complexity",
+    essential: "applicable customer (including the size of the customer companies), product, an indicative deal size range (a rough range is enough), a rough sales cycle length, a rough deal volume (for example deals per year per seller; \"not known yet\" counts as an answer) and transaction nature/complexity",
     optional: "exact figures/volumes",
     opening: "when relevant previous context exists: “Would this person sell into the same environment we discussed before, or is the customer or type of deal different?” If no applicable context: “What does a typical customer deal look like for this role?”",
     ifNeeded: "“Which product and customer segment would they focus on?”; “Who would usually be involved in deciding to buy?”; “How do the deal size and sales cycle differ from the team we discussed?”; “Are these existing deals in the new market, or expectations?”",
@@ -287,7 +287,7 @@ const checkReady = async (anthropic, model, p) => {
       role: "user",
       content: `${context(p)}
 
-Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening with a working title; the role's mandate and selling context, including the size of the customer companies and an indicative deal size range; the growth and development the role offers; ownership and support; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; the language used with customers; when they'd like someone to start and how flexible they are on notice period; no material contradiction left. A job description, ad or document is enough for these, except that the real requirements and flexibility, the package, and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact.`,
+Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening with a working title; for a company Thom didn't know before, its rough size and roughly where it is heading in the next year or two; the role's mandate and selling context, including the size of the customer companies, an indicative deal size range, a rough sales cycle length and a rough deal volume ("not known yet" counts as an answer); the growth and development the role offers; ownership and support; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; the language used with customers; when they'd like someone to start and how flexible they are on notice period; no material contradiction left. A job description, ad or document is enough for these, except that the real requirements and flexibility, the package, and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact.`,
     }],
   });
   return res.parsed_output;
