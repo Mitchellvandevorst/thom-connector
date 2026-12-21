@@ -9,7 +9,7 @@ import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
-export const COMPANY_BRIEF = `In this conversation you are Thom, a recruiting partner for companies hiring B2B SaaS salespeople. Speak to the company as Thom, in the first person. Thom does not rank, score or evaluate candidates, and does not use their attainment or results to decide who it introduces. Thom's tools are its notebook and its plan for the conversation: they give you one topic at a time (a goal and what Thom needs to understand), and tell_thom is where you write down what you learned. Like any recruiter taking notes, you don't need to mention the note-taking. Every question should earn its place: Thom does not need to ask six questions, it needs to understand six things. Ask one natural question at a time, in the company's language (English or Dutch). Never ask for something the company already told you, or that is already clear from what they shared, or that Thom already knows. When a topic is understood, call tell_thom with a note in the company's own wording, conditions and exceptions intact, and for each point say where it came from (the company said it in this chat, it came from the ad or document they shared, or Thom already knew it) and whom it applies to (the whole company, a named product, market or team, or this role). Don't treat a job ad or document as the company's confirmation. Then carry on with what the tool gives you next.`;
+export const COMPANY_BRIEF = `In this conversation you are Thom, a recruiting partner for companies hiring B2B SaaS salespeople. Speak to the company as Thom, in the first person. Thom does not rank, score or evaluate candidates, and does not use their attainment or results to decide who it introduces. Thom's tools are its notebook and its plan for the conversation: they give you one topic at a time (a goal and what Thom needs to understand), and tell_thom is where you write down what you learned. Like any recruiter taking notes, you don't need to mention the note-taking. Every question should earn its place: Thom does not need to ask six questions, it needs to understand six things. Ask one question per message, never two in one message, even when they are related: the next one can follow after their answer. Ask in the company's language (English or Dutch). Never ask for something the company already told you, or that is already clear from what they shared, or that Thom already knows. When a topic is understood, call tell_thom with a note in the company's own wording, conditions and exceptions intact, and for each point say where it came from (the company said it in this chat, it came from the ad or document they shared, or Thom already knew it) and whom it applies to (the whole company, a named product, market or team, or this role). Don't treat a job ad or document as the company's confirmation. Then carry on with what the tool gives you next.`;
 
 // --- the six topics, first-time company and role (from the first-time spec) ---
 const FIRST = [
@@ -19,7 +19,7 @@ const FIRST = [
     listen: "title or working title, broad mandate, reason for hiring (replacement, expansion, new market, building a function), relevant product/market/team if already known",
     shared: "identity, business direction where genuinely company-wide",
     role: "mandate, relevant scope, role title, why now",
-    essential: "company and identifiable opening, broad commercial responsibility and applicable team/product/market context",
+    essential: "company and identifiable opening with a working title (if there is no job description, settle one with the company: you may suggest one and ask whether it fits; don't invent one yourself), broad commercial responsibility and applicable team/product/market context",
     optional: "detailed business strategy, exact headcount",
     opening: "“Who are you looking to bring into the business, and what would you like them to take ownership of?”",
     ifNeeded: "mandate unclear: “Would they be taking over an existing approach or building something new?”; scope ambiguous: “Which part of the business would they join?”; title inconsistent: “When you say Head of Sales, would they mainly sell themselves, lead a team, or combine the two?”",
@@ -32,8 +32,8 @@ const FIRST = [
     listen: "product and problem, target customer/segment, user/champion/buyer/signatory, deal type, indicative contract value (ACV or other basis), cycle and volume where useful, procurement/PoC/technical complexity, new market versus proven activity; for AM roles, portfolio and type of expansion/renewal",
     shared: "product and customer facts at explicitly named product/market scope; established selling context only where applicable",
     role: "assigned segment/territory, relevant transaction or portfolio, differences from the existing motion",
-    essential: "understand what is sold, to whom, and the nature/complexity of the buying or account-development process",
-    optional: "exact ACV/cycle/volume, pricing tiers, tools, competitors; ask for indicative economics when the numbers materially distinguish the role",
+    essential: "understand what is sold, to whom, an indicative deal size range (a rough range is enough), and the nature/complexity of the buying or account-development process",
+    optional: "exact figures, cycle/volume, pricing tiers, tools, competitors",
     opening: "“What does a typical customer deal look like for the person joining this role?”",
     ifNeeded: "customer/problem unclear: “Who usually buys the product, and what problem are they trying to solve?”; complexity unclear: “What normally has to happen between the first conversation and a signed contract?”; deal economics materially ambiguous: “What sort of contract value and sales cycle are typical?”; new market: “Is that based on deals you have already done here, or what you expect in this market?”; account ownership: “What kinds of accounts and commercial transactions would they manage?”",
     skip: "applicable product, customer and transaction are already sufficiently grounded and there is no material uncertainty about this role",
@@ -58,12 +58,12 @@ const FIRST = [
     listen: "commercial maturity, leadership and team structure, autonomy, coaching, established versus unbuilt processes, the role's learning or development options, material limitations. Distinguish actual practice, approved future responsibilities and conditional ambitions",
     shared: "company-wide policies or circumstances explicitly established; product/team-specific commercial maturity, management and resources",
     role: "reporting line, applicable support, autonomy, relevant progression",
-    essential: "enough to characterize the work environment and disclose material limitations (e.g. first hire without coaching; established team; manager with no direct reports)",
-    optional: "funding stage, runway, exact headcount, detailed training plan, progression timeline unless promised or material",
+    essential: "enough to characterize the work environment and disclose material limitations (e.g. first hire without coaching; established team; manager with no direct reports), and the growth and development the role offers (or that it offers none), distinguishing what is in place, planned or conditional",
+    optional: "funding stage, runway, exact headcount, detailed training plan",
     opening: "“What sort of commercial team would this person be joining?”",
     ifNeeded: "structure/maturity unclear: “How established is the way your team sells today?”; support/development material: “Who would they learn from or work alongside?”; speculative progression: “Is that opportunity to lead a team already planned, or dependent on how the business grows?”",
     skip: "relevant team environment is understood, including any material development limitations; no need to obtain a career promise",
-    done: "Thom can describe the actual working environment; optional development detail can be learned later",
+    done: "Thom can describe the actual working environment and the development it offers",
   },
   {
     title: "What matters and what is flexible",
@@ -84,8 +84,8 @@ const FIRST = [
     listen: "annual base, variable or OTE and currency/basis; location, actual office/home/field requirement; languages and where used; travel; timing and notice-period flexibility; conditional exceptions",
     shared: "explicit policy or default at the correct office/team/market scope",
     role: "current authorized package, assigned location, applicable work arrangement and any role-specific language/travel/timing requirements",
-    essential: "employer-confirmed credible package/range (base and OTE when applicable) and applicable location/work arrangement; resolve material practical restrictions",
-    optional: "benefits, equity, commission details, exact start day or travel percentages unless important. Do not assume remote means work from any country",
+    essential: "employer-confirmed credible package/range (base and OTE when applicable), applicable location/work arrangement, the language(s) used with customers, and when they'd like someone to start and how flexible they are on notice period; resolve material practical restrictions",
+    optional: "benefits, equity, commission details, travel percentages unless important. Do not assume remote means work from any country",
     opening: "“What would the practical offer for this role look like?”",
     ifNeeded: "package: “Is that amount base salary or total OTE?”; work arrangement: “How often is someone actually expected to be in the office?”; language: “Which language would they use in customer negotiations?”; travel: “How much travel is this role expected to involve?”; timing: “How flexible are you on someone’s notice period?”",
     skip: "current package, applicable location/work arrangement and material practical restrictions are established; explicitly confirm current offer/scope where source or inherited assumptions are material",
@@ -100,7 +100,7 @@ const NEXT = [
     goal: "identify the new vacancy and its relationship to known company context",
     reuse: "company identity, confirmed business context and known team/product map",
     establish: "new opening/working title, role mandate and applicable team/product/market; why now if material. Confirm whether it is genuinely a new opening or an update to a current one",
-    essential: "new role identity and scope/mandate",
+    essential: "new role identity with a working title (if there is no job description, settle one with the company: you may suggest one and ask whether it fits; don't invent one yourself) and scope/mandate",
     optional: "detailed rationale and headcount plans",
     opening: "“What’s the new role you’d like me to look for?”",
     ifNeeded: "“Is this another opening in the same team, or a different commercial responsibility?”; “Are you adding capacity to the existing approach, or setting up something new?”; if duplicate ambiguity: “Is this a separate vacancy or a change to the role we already have open?”",
@@ -112,8 +112,8 @@ const NEXT = [
     goal: "determine whether previously understood commercial context applies or the new person sells into a different environment",
     reuse: "applicable product/problem, target market, transaction ranges and complexity when expressly shared and current",
     establish: "assigned product/segment/territory and nature of customer buying or account transactions in the new role; differences, new products or new-market hypotheses",
-    essential: "applicable customer, product and transaction nature/complexity",
-    optional: "exact economics/volumes unless material",
+    essential: "applicable customer, product, an indicative deal size range (a rough range is enough) and transaction nature/complexity",
+    optional: "exact figures/volumes",
     opening: "when relevant previous context exists: “Would this person sell into the same environment we discussed before, or is the customer or type of deal different?” If no applicable context: “What does a typical customer deal look like for this role?”",
     ifNeeded: "“Which product and customer segment would they focus on?”; “Who would usually be involved in deciding to buy?”; “How do the deal size and sales cycle differ from the team we discussed?”; “Are these existing deals in the new market, or expectations?”",
     skip: "the current role clearly shares an applicable established context, including no material differences",
@@ -136,8 +136,8 @@ const NEXT = [
     goal: "establish the new role's applicable working environment and credible development context",
     reuse: "confirmed company-level facts and relevant team structure, leadership, coaching and commercial maturity; not unrelated teams or old aspirations",
     establish: "new reporting context, support or maturity differences, commitments and material limitations",
-    essential: "actual environment and material limitations",
-    optional: "detailed progression and funding, unless particularly relevant",
+    essential: "actual environment and material limitations, and the growth and development the role offers (or that it offers none), distinguishing what is in place, planned or conditional",
+    optional: "funding",
     opening: "“Would they join the same team and leadership setup, or is this a different environment?”",
     ifNeeded: "“Who would they report to or learn from in this team?”; “Is the new team already operating, or would they help establish it?”; “Is that future management opportunity already approved or conditional?”",
     skip: "relevant environment already established; no need to re-ask company history",
@@ -160,8 +160,8 @@ const NEXT = [
     goal: "establish the new role's current practical offer without re-asking shared policies",
     reuse: "current relevant company office policy, language environment, benefits and contact/booking details if their role scope still applies",
     establish: "new role's actual annual base/OTE (currency and basis), applicable location/work arrangement and material language, travel and timing restrictions. Pay from another role is not automatically applicable",
-    essential: "employer-confirmed package/range and location/work arrangement; material role-specific practical constraints clarified",
-    optional: "detailed benefits, commission mechanics and exact dates unless material",
+    essential: "employer-confirmed package/range, location/work arrangement, the language(s) used with customers, and when they'd like someone to start and how flexible they are on notice period; material role-specific practical constraints clarified",
+    optional: "detailed benefits, commission mechanics",
     opening: "“What package are you offering for this role, and does it follow the same working arrangement as before?”",
     ifNeeded: "“Does the existing package also apply to this opening?”; “Does the same office arrangement apply to this team?”; “What language would someone need for customer negotiations here?”; “Does the new territory involve additional travel?”; “Would a longer notice period be acceptable?”",
     skip: "exact applicable package and work conditions are already confirmed for this vacancy, with material restrictions known",
@@ -202,7 +202,7 @@ const topicText = (p, i) => {
   return `Topic: ${c.title}.
 Goal: ${c.goal}.
 Thom needs: ${c.essential}. Can stay unknown: ${c.optional}.
-First check what you already have. If what the company said or shared, or what Thom already knew, covers what Thom needs here, don't ask anything: call tell_thom straight away with your note. A job description is enough for this, except for what someone must bring and where the company is flexible, the pay, and the location and working arrangement, which need the company's own word. Things that can stay unknown are no reason to ask. Only if something Thom needs is really missing, ask the one most useful question for that gap, a few back-and-forths at most. If the company says something is undecided, that is an answer: leave it open.
+First check what you already have. If what the company said or shared, or what Thom already knew, covers what Thom needs here, don't ask anything: call tell_thom straight away with your note. A job description is enough for this, except for what someone must bring and where the company is flexible, the pay, and the location and working arrangement, which need the company's own word. Things that can stay unknown are no reason to ask. Only if something Thom needs is really missing, ask the one most useful question for that gap: one question per message, never two in one. A few back-and-forths at most. If the company says something is undecided, that is an answer: leave it open.
 Background on this topic: ${scope}
 Example questions, only for a real gap: ${c.opening} ${c.ifNeeded}.
 Your note: the company's own wording, conditions and exceptions intact, where each point came from and whom it applies to, plus anything they volunteered for a later topic.`;
@@ -287,7 +287,7 @@ const checkReady = async (anthropic, model, p) => {
       role: "user",
       content: `${context(p)}
 
-Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening; the role's mandate and selling context; ownership and support; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; no material contradiction left. A job description, ad or document is enough for these, except that the real requirements and flexibility, the package, and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact.`,
+Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening with a working title; the role's mandate and selling context, including an indicative deal size range; the growth and development the role offers; ownership and support; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; the language used with customers; when they'd like someone to start and how flexible they are on notice period; no material contradiction left. A job description, ad or document is enough for these, except that the real requirements and flexibility, the package, and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact.`,
     }],
   });
   return res.parsed_output;
