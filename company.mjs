@@ -210,9 +210,15 @@ Your note: only what the company said or shared, adding nothing of your own, in 
 
 // Closing: no "would you like me to start looking" question. The link is how the company confirms,
 // first hand on Thom's site: a first-time company finishes setting up there, a known company's click is its yes.
-const closeText = (p, link) => p.known
-  ? `Thom has what it needs. In a sentence, in your own words, thank them and tell them you have what you need, and that to start the search they confirm with one click at this link (their account is already set up): ${link} . Don't ask whether they want you to start looking: the link is how they confirm. Don't recap.`
-  : `Thom has what it needs. In a sentence, in your own words, thank them and tell them you have what you need, and that to start the search they finish a short setup at this link: ${link} . Don't ask whether they want you to start looking: the link is how they confirm. Don't recap.`;
+// With a gap still open, the closing doesn't claim Thom has everything it needs.
+const closeText = (p, link) => {
+  const start = p.readiness?.open
+    ? `In a sentence, in your own words, thank them and tell them`
+    : `Thom has what it needs. In a sentence, in your own words, thank them and tell them you have what you need, and`;
+  return p.known
+    ? `${start} that to start the search they confirm with one click at this link (their account is already set up): ${link} . Don't ask whether they want you to start looking: the link is how they confirm. Don't recap.`
+    : `${start} that to start the search they finish a short setup at this link: ${link} . Don't ask whether they want you to start looking: the link is how they confirm. Don't recap.`;
+};
 
 // Where the conversation is: "opening" -> each topic -> "ready" (readiness) -> "done".
 const stepOf = (p) => {
