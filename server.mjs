@@ -247,10 +247,13 @@ app.get("/join/:id", (req, res) => {
   save();
   const head = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Talk to Thom</title><style>body{font:17px system-ui;max-width:520px;margin:4em auto;padding:0 1.2em;line-height:1.5}</style>`;
   if (p.side === "company") {
-    const body = p.known
-      ? `<p>This is where you would activate this role: confirm that your booking link still applies, and start the search. Your company account, terms and channels are already set up.</p>`
-      : `<p>This is where you would verify your company email, accept the terms and fee, choose how Thom reaches you, add your booking link, and start the search.</p>`;
-    return res.send(`${head}<h1>Thom will start looking for this role</h1>${body}<p><em>Test version: activation is not live yet. Your click has been recorded.</em></p>`);
+    // Known company: the click is its yes, confirmed first hand on our site. First time: the yes comes with finishing setup.
+    if (p.known) {
+      p.confirmed ??= p.link_opened[0];
+      save();
+      return res.send(`${head}<h1>&#10003; Thom has started looking for this role</h1><p>Your company account is already set up, so there is nothing else to do. Thom will be in touch when there is someone worth introducing.</p><p><em>Test version: your confirmation has been recorded.</em></p>`);
+    }
+    return res.send(`${head}<h1>Start the search for this role</h1><p>This is where you would verify your company email, accept the terms and fee, choose how Thom reaches you and add your booking link. Finishing these steps starts the search.</p><p><em>Test version: setup is not live yet. Your click has been recorded.</em></p>`);
   }
   res.send(`${head}<h1>Thom will keep an eye out for you</h1><p>This is where you would create your Thom account: sign in with LinkedIn, add WhatsApp and email, and agree to the terms.</p><p><em>Test version: account creation is not live yet. Your click has been recorded.</em></p>`);
 });
@@ -267,11 +270,13 @@ app.get("/profiles", (req, res) => {
     const status = [
       company ? `COMPANY${p.known ? ` (known: ${p.known}, subsequent role)` : " (first time)"}` : "",
       p.wants_thom_to_look === true ? "wants Thom to look" : p.wants_thom_to_look === false ? "said no to looking" : "",
-      p.link_opened ? `link opened ${p.link_opened.length}x (first ${p.link_opened[0]})` : p.wants_thom_to_look ? "link not opened yet" : "",
+      company && p.link_given ? `link given ${p.link_given}` : "",
+      company && p.confirmed ? `confirmed on the site ${p.confirmed}` : "",
+      p.link_opened ? `link opened ${p.link_opened.length}x (first ${p.link_opened[0]})` : p.wants_thom_to_look || p.link_given ? "link not opened yet" : "",
     ].filter(Boolean).join(" · ");
     const clusters = topics.map((c, i) => block(`${i + 1}. ${esc(c.title)}`, (p.reports || []).find((r) => r.cluster === i + 1))).join("");
     const after = (p.after || []).map((n) => `<p><small>${n.at}</small><br>${esc(n.answer)}</p>`).join("");
-    return `<section><h2>${p.created} <small>${id}</small></h2><p>Host (user agent): <code>${esc(p.host) || "unknown"}</code></p>${status ? `<p><b>${status}</b></p>` : ""}${block(company ? "Opening: what the company said and shared" : "Opening reply", p.opening)}${clusters}${ready}${block(company ? "Start looking?" : "Keep an eye out?", p.closing)}${after ? `<h3>Other calls</h3>${after}` : ""}</section>`;
+    return `<section><h2>${p.created} <small>${id}</small></h2><p>Host (user agent): <code>${esc(p.host) || "unknown"}</code></p>${status ? `<p><b>${status}</b></p>` : ""}${block(company ? "Opening: what the company said and shared" : "Opening reply", p.opening)}${clusters}${ready}${company ? "" : block("Keep an eye out?", p.closing)}${after ? `<h3>Other calls</h3>${after}` : ""}</section>`;
   }).join("<hr>");
   res.send(`<!doctype html><meta charset=utf-8><title>Thom runs</title><style>body{font:15px system-ui;max-width:760px;margin:2em auto;padding:0 1em}h3{margin:1.2em 0 .2em;font-size:15px}p{margin:.2em 0;white-space:pre-wrap}small{color:#888;font-weight:normal}hr{margin:3em 0}</style><h1>Thom runs</h1><p><small>Stored on the server without a disk: a redeploy or restart wipes this page.</small></p>${runs || "<p>None yet.</p>"}`);
 });

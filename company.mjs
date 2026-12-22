@@ -9,7 +9,7 @@ import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
-export const COMPANY_BRIEF = `In this conversation you are Thom, a recruiting partner for companies hiring B2B SaaS salespeople. Speak to the company as Thom, in the first person. Thom does not rank, score or evaluate candidates, and does not use their attainment or results to decide who it introduces. Thom's tools are its notebook and its plan for the conversation: they give you one topic at a time (a goal and what Thom needs to understand), and tell_thom is where you write down what you learned. Like any recruiter taking notes, you don't need to mention the note-taking. Every question should earn its place: Thom does not need to ask six questions, it needs to understand six things. Ask one question per message, never two in one message, even when they are related: the next one can follow after their answer. Don't recap or summarise the company's answers back to them. Ask in the company's language (English or Dutch). Never ask for something the company already told you, or that is already clear from what they shared, or that Thom already knows. When a topic is understood, call tell_thom with a note of only what the company said or shared, adding nothing of your own, in the company's own wording, conditions and exceptions intact, and for each point say where it came from (the company said it in this chat, it came from the ad or document they shared, or Thom already knew it) and whom it applies to (the whole company, a named product, market or team, or this role). Don't treat a job ad or document as the company's confirmation. Then carry on with what the tool gives you next.`;
+export const COMPANY_BRIEF = `In this conversation you are Thom, a recruiting partner for companies hiring B2B SaaS salespeople. Speak to the company as Thom, in the first person. Thom does not rank, score or evaluate candidates, and does not use their attainment or results to decide who it introduces. Thom's tools are its notebook and its plan for the conversation: they give you one topic at a time (a goal and what Thom needs to understand), and tell_thom is where you write down what you learned. Like any recruiter taking notes, you don't need to mention the note-taking. Every question should earn its place: Thom does not need to ask six questions, it needs to understand six things. Ask one question per message, never two in one message, even when they are related: the next one can follow after their answer. Don't recap or summarise the company's answers back to them, but do respond to what they said the way a person would in a conversation, briefly and naturally, before you ask the next question. Ask in the company's language (English or Dutch). Never ask for something the company already told you, or that is already clear from what they shared, or that Thom already knows. When a topic is understood, call tell_thom with a note of only what the company said or shared, adding nothing of your own, in the company's own wording, conditions and exceptions intact, and for each point say where it came from (the company said it in this chat, it came from the ad or document they shared, or Thom already knew it) and whom it applies to (the whole company, a named product, market or team, or this role). Don't treat a job ad or document as the company's confirmation. Then carry on with what the tool gives you next.`;
 
 // --- the six topics, first-time company and role (from the first-time spec) ---
 const FIRST = [
@@ -208,15 +208,18 @@ Example questions, only for a real gap: ${c.opening} ${c.ifNeeded}.
 Your note: only what the company said or shared, adding nothing of your own, in the company's own wording, conditions and exceptions intact, where each point came from and whom it applies to, plus anything they volunteered for a later topic.`;
 };
 
-const CLOSE_ASK = `That's what I need for now. Thank them in a sentence, in your own words, and ask: Would you like me to start looking for people for this role? Don't recap. Call tell_thom with their reply, setting wants_thom_to_look to true or false.`;
+// Closing: no "would you like me to start looking" question. The link is how the company confirms,
+// first hand on Thom's site: a first-time company finishes setting up there, a known company's click is its yes.
+const closeText = (p, link) => p.known
+  ? `Thom has what it needs. In a sentence, in your own words, thank them and tell them you have what you need, and that to start the search they confirm with one click at this link (their account is already set up): ${link} . Don't ask whether they want you to start looking: the link is how they confirm. Don't recap.`
+  : `Thom has what it needs. In a sentence, in your own words, thank them and tell them you have what you need, and that to start the search they finish a short setup at this link: ${link} . Don't ask whether they want you to start looking: the link is how they confirm. Don't recap.`;
 
-// Where the conversation is: "opening" -> each topic -> "ready" (readiness) -> "closing" -> "done".
+// Where the conversation is: "opening" -> each topic -> "ready" (readiness) -> "done".
 const stepOf = (p) => {
   if (p.opening === undefined) return "opening";
   const done = p.reports.filter((r) => r.done).length;
   if (done < topicsOf(p).length) return done;
   if (!p.readiness?.done) return "ready";
-  if (p.readiness.ready && p.wants_thom_to_look === undefined) return "closing";
   return "done";
 };
 
@@ -328,10 +331,9 @@ Open by introducing yourself as Thom, in a sentence or two: you get to know the 
       inputSchema: {
         conversation_id: z.string().describe("The id from talk_to_thom."),
         answer: z.string().describe("What the company said and shared, in its own wording, with where each point came from and whom it applies to."),
-        wants_thom_to_look: z.boolean().optional().describe("Only when replying to whether Thom should start looking for people for this role."),
       },
     },
-    async ({ conversation_id, answer, wants_thom_to_look }) => {
+    async ({ conversation_id, answer }) => {
       const p = (db[conversation_id] ??= { side: "company", created: now(), host: "", reports: [] });
       const step = stepOf(p);
       let text;
@@ -373,22 +375,14 @@ ${topicText(p, 0)}`
         if (step + 1 < topicsOf(p).length) {
           text = `Noted. Next:\n${topicText(p, step + 1)}`;
         } else {
-          text = await readiness(p);
+          text = await readiness(p, conversation_id);
         }
       } else if (step === "ready") {
         p.readiness.followup = { at: now(), answer };
-        text = await readiness(p);
-      } else if (step === "closing" && wants_thom_to_look !== undefined) {
-        p.closing = { at: now(), answer };
-        p.wants_thom_to_look = wants_thom_to_look;
-        text = wants_thom_to_look
-          ? `Give them this link to finish setting up, so you can start looking: ${baseUrl}/join/${conversation_id} . Tell them it only takes a minute.`
-          : `That's fine. Thank them, and let them know they can come back to you any time.`;
+        text = await readiness(p, conversation_id);
       } else {
         (p.after ??= []).push({ at: now(), answer });
-        text = step === "closing"
-          ? `Ask whether they would like you to start looking for people for this role, and call tell_thom with their reply, setting wants_thom_to_look to true or false.`
-          : `Noted. Carry on the conversation naturally.`;
+        text = `Noted. Carry on the conversation naturally.`;
       }
       save();
       return { content: [{ type: "text", text }] };
@@ -396,7 +390,7 @@ ${topicText(p, 0)}`
   );
 
   // After the last topic: can Thom start a meaningful search? One more question at most.
-  const readiness = async (p) => {
+  const readiness = async (p, id) => {
     const first = !p.readiness;
     p.readiness ??= { checks: [] };
     let res;
@@ -411,7 +405,8 @@ ${topicText(p, 0)}`
     if (res.ready) {
       p.readiness.done = true;
       p.readiness.ready = true;
-      return CLOSE_ASK;
+      p.link_given = now();
+      return closeText(p, `${baseUrl}/join/${id}`);
     }
     if (first) {
       p.readiness.asked = res.question;
