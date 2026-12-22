@@ -1,7 +1,7 @@
 # Thom connector (proof)
 
 Minimal MCP server: can Thom steer a candidate conversation inside ChatGPT and Claude
-and receive a usable profile? Two tools: `talk_to_thom` (opens, asks consent) and `tell_thom` (the host reports what the person said on the current cluster; Thom stores it and hands out the next one). Test 3: seven onboarding clusters in a fixed order. Candidate link: `/join/:id` (records opens).
+and receive a usable profile? Two tools: `talk_to_thom` (opens and goes straight into the first topic) and `tell_thom` (the host reports what the person said on the current cluster; Thom stores it and hands out the next one). Test 3: seven onboarding clusters in a fixed order. Candidate link: `/join/:id` (records opens).
 
 - MCP endpoint: `/mcp` (Streamable HTTP, no auth)
 - Company connector (onboarding test, 21 Dec): `/company/mcp`, same two tools, six company topics from the first-time and subsequent-role specs (`company.mjs`). A company that names Lumora in its opening is loaded as known (test stand-in for a company account). Test ad: `/ads/sendara`.
