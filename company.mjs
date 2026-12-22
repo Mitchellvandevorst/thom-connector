@@ -284,6 +284,7 @@ Is one of the things Thom needs for this topic still missing or contradicted? Go
 const Ready = z.object({
   ready: z.boolean(),
   question: z.string().describe("If not ready: the single question with the most impact, as a short instruction for the interviewer. Empty if ready."),
+  floor_missing: z.string().describe("Which of these Thom has no information on at all, from the company or from anything it shared: the company, the job title, the location and work arrangement, the pay. Empty if Thom has all four."),
 });
 
 const checkReady = async (anthropic, model, p) => {
@@ -296,7 +297,7 @@ const checkReady = async (anthropic, model, p) => {
       role: "user",
       content: `${context(p)}
 
-Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening with a working title; for a company Thom didn't know before, its rough size and roughly where it is heading in the next year or two; the role's mandate and selling context, including the size of the customer companies, an indicative deal size range, a rough sales cycle length and a rough deal volume ("not known yet" counts as an answer); the growth and development the role offers; ownership and support; who the role reports to; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; the language used with customers; when they'd like someone to start and how flexible they are on notice period; no material contradiction left. A job description, ad or document is enough for these, except that the real requirements and flexibility, the package, and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. Go through this list item by item and check each one against what Thom has. If Thom can't start, name the single question with the most impact, about one thing only, never two in one question; ask for something on this list before anything else.`,
+Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening with a working title; for a company Thom didn't know before, its rough size and roughly where it is heading in the next year or two; the role's mandate and selling context, including the size of the customer companies, an indicative deal size range, a rough sales cycle length and a rough deal volume ("not known yet" counts as an answer); the growth and development the role offers; ownership and support; who the role reports to; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; the language used with customers; when they'd like someone to start and how flexible they are on notice period; no material contradiction left. A job description, ad or document is enough for these, except that the real requirements and flexibility, the package, and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. Go through this list item by item and check each one against what Thom has. Separately, say which of the company, the job title, the location and work arrangement, and the pay Thom has no information on at all; pay that is only in the company's job ad or document counts as information. If Thom can't start, name the single question with the most impact, about one thing only, never two in one question; ask for something on this list before anything else.`,
     }],
   });
   return res.parsed_output;
@@ -409,28 +410,39 @@ Open by introducing yourself as Thom, in a sentence or two: you get to know the 
   // After the last topic: can Thom start a meaningful search? Up to MAX_ASKS questions, one thing each.
   const readiness = async (p, id) => {
     p.readiness ??= { checks: [], asks: [] };
-    let res;
-    try {
-      res = await checkReady(anthropic, model, p);
-    } catch (e) {
-      p.readiness.check_error = String(e?.message || e);
-      console.error("readiness check failed:", p.readiness.check_error);
-      res = { ready: true, question: "" };
-    }
-    p.readiness.checks.push({ at: now(), ...res });
-    if (res.ready) {
+    const link = () => {
       p.readiness.done = true;
       p.readiness.ready = true;
       p.link_given = now();
       return closeText(p, `${baseUrl}/join/${id}`);
+    };
+    // A technical failure: try once more; if that fails too, give the link (every topic has been through).
+    let res;
+    for (let attempt = 1; attempt <= 2 && !res; attempt++) {
+      try {
+        res = await checkReady(anthropic, model, p);
+      } catch (e) {
+        (p.readiness.check_errors ??= []).push({ at: now(), error: String(e?.message || e) });
+        console.error("readiness check failed:", String(e?.message || e));
+      }
     }
+    if (!res) return link();
+    p.readiness.checks.push({ at: now(), ...res });
+    if (res.ready) return link();
     if (p.readiness.asks.length < MAX_ASKS) {
       p.readiness.asks.push({ at: now(), asked: res.question });
       return `Noted. Before Thom can start looking, one thing is still missing: ${res.question.trim().replace(/[.]+$/, "")}. Ask about it in your own words, then call tell_thom with what they said.`;
     }
-    p.readiness.done = true;
-    p.readiness.ready = false;
-    return `Thank them, and say you'll pick this up with them when they have it. Don't offer to start looking yet.`;
+    // Still something missing after Thom's questions. Below the floor there is no link;
+    // above it the company gets the link and the gap stays stored as open.
+    if (res.floor_missing?.trim()) {
+      p.readiness.done = true;
+      p.readiness.ready = false;
+      p.readiness.floor_missing = res.floor_missing;
+      return `Thom can't start looking without this: ${res.floor_missing.trim().replace(/[.]+$/, "")}. Tell them that plainly, in your own words, and ask them to come back and tell you when they know. Don't promise to follow up yourself.`;
+    }
+    p.readiness.open = res.question;
+    return link();
   };
 
   return s;
