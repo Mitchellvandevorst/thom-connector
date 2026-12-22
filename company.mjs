@@ -302,6 +302,15 @@ Can Thom start a meaningful search for this role now? It can if all six topics a
   return res.parsed_output;
 };
 
+// Test stand-in for a signed-in company account: a known company is recognised by its name.
+const knownIn = (answer) => Object.keys(KNOWN).find((k) => answer.toLowerCase().includes(k));
+
+const knownText = (p) => `Noted. You've spoken with this company before. This is what Thom already knows, with the scope each point applies to:
+
+${KNOWN[p.known]}
+
+Reuse a point only where it applies to the new role; earlier role facts (pay, requirements, pipeline, responsibilities) are not automatically true for a new one. Establish whether this is a new opening or a change to the role already open. Don't re-register the company or ask for its booking link.`;
+
 // --- the MCP server -------------------------------------------------------
 export const companyServer = ({ db, save, now, randomUUID, anthropic, model, baseUrl }) => {
   const s = new McpServer({ name: "thom-company", version: "0.1.0" }, { instructions: COMPANY_BRIEF });
@@ -323,7 +332,7 @@ export const companyServer = ({ db, save, now, randomUUID, anthropic, model, bas
 
 Conversation id: ${id}
 
-Open by introducing yourself as Thom, in a sentence or two: you get to know the role and the company so you can find people for whom it is a meaningful next step, and introduce them only once they've said yes. If the company has a job ad, a link, a document or text, they're welcome to share it; if not, that's fine, you'll work it out together. If they already shared something, don't ask for it again. If they shared a link, read the page; if they shared a file or pasted text, read it. Call tell_thom with: the company's name, what they said, and the full readable text of anything they shared, marked as source material with where it came from. If a link or file can't be read, say so in your note and don't guess its content.`;
+Open by introducing yourself as Thom, in a sentence or two: you get to know the role and the company so you can find people for whom it is a meaningful next step, and introduce them only once they've said yes. If the company has a job ad, a link, a document or text, they're welcome to share it; if not, that's fine, you'll work it out together. If they already shared something, don't ask for it again. If they shared a link, read the page; if they shared a file or pasted text, read it. If the company hasn't said its name, ask for it first, before anything else. Call tell_thom with: the company's name, what they said, and the full readable text of anything they shared, marked as source material with where it came from. If a link or file can't be read, say so in your note and don't guess its content.`;
       return { content: [{ type: "text", text }] };
     }
   );
@@ -343,21 +352,18 @@ Open by introducing yourself as Thom, in a sentence or two: you get to know the 
       const p = (db[conversation_id] ??= { side: "company", created: now(), host: "", reports: [] });
       const step = stepOf(p);
       let text;
+      // The company's name can also arrive after the opening: recognise a known company then, and
+      // carry on with the topics for a known company from where the conversation is.
+      let recognised = false;
+      if (step !== "opening" && !p.known && (p.known = knownIn(answer))) {
+        p.known_at = now();
+        recognised = true;
+      }
 
       if (step === "opening") {
         p.opening = { at: now(), answer };
-        // Test stand-in for a signed-in company account: a known company named in the opening.
-        p.known = Object.keys(KNOWN).find((k) => answer.toLowerCase().includes(k));
-        text = p.known
-          ? `Noted. You've spoken with this company before. This is what Thom already knows, with the scope each point applies to:
-
-${KNOWN[p.known]}
-
-Reuse a point only where it applies to the new role; earlier role facts (pay, requirements, pipeline, responsibilities) are not automatically true for a new one. Establish whether this is a new opening or a change to the role already open. Don't re-register the company or ask for its booking link.
-
-First topic.
-${topicText(p, 0)}`
-          : `Noted. First topic.\n${topicText(p, 0)}`;
+        p.known = knownIn(answer);
+        text = p.known ? `${knownText(p)}\n\nFirst topic.\n${topicText(p, 0)}` : `Noted. First topic.\n${topicText(p, 0)}`;
       } else if (typeof step === "number") {
         let r = p.reports.find((x) => x.cluster === step + 1);
         if (!r) {
@@ -394,6 +400,7 @@ ${topicText(p, 0)}`
         (p.after ??= []).push({ at: now(), answer });
         text = `Noted. Carry on the conversation naturally.`;
       }
+      if (recognised) text = `${knownText(p)}\n\n${text}`;
       save();
       return { content: [{ type: "text", text }] };
     }

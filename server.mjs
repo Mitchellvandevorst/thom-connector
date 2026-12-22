@@ -268,7 +268,7 @@ app.get("/profiles", (req, res) => {
     const topics = company ? (p.known ? COMPANY_TOPICS.NEXT : COMPANY_TOPICS.FIRST) : CLUSTERS;
     const ready = p.readiness ? `<h3>Can Thom start looking?</h3>${p.readiness.checks.map((c) => `<p><small>${c.at}</small><br>${c.ready ? "Ready." : `Not ready. Missing: ${esc(c.question)}`}</p>`).join("")}${(p.readiness.asks || []).map((a) => `<p><b>Thom asked:</b> ${esc(a.asked)}</p>${a.answer ? `<p><small>${a.answered_at}</small><br>${esc(a.answer)}</p>` : ""}`).join("")}${p.readiness.check_error ? `<p><b>Check failed:</b> ${esc(p.readiness.check_error)}</p>` : ""}${p.readiness.done && !p.readiness.ready ? "<p><b>Not offered to start looking.</b></p>" : ""}` : "";
     const status = [
-      company ? `COMPANY${p.known ? ` (known: ${p.known}, subsequent role)` : " (first time)"}` : "",
+      company ? `COMPANY${p.known ? ` (known: ${p.known}, subsequent role${p.known_at ? `, recognised later at ${p.known_at}` : ""})` : " (first time)"}` : "",
       p.wants_thom_to_look === true ? "wants Thom to look" : p.wants_thom_to_look === false ? "said no to looking" : "",
       company && p.link_given ? `link given ${p.link_given}` : "",
       company && p.confirmed ? `confirmed on the site ${p.confirmed}` : "",
