@@ -79,9 +79,9 @@ Listen for: ${c.listen}.${c.note ? `\n${c.note}` : ""}
 Ask in your own words, one question per message, a few back-and-forths at most. If they already told you some of this, don't ask it again. When the topic is covered, call tell_thom with your note of what they said on it, conditions intact, nothing added from other chats or elsewhere, employer names included, no client names or the person's own name, no job suggestions, no judgement.`;
 };
 
-// Where the conversation is: "opening" -> each cluster in turn -> "ready" (final check) -> "done".
+// Where the conversation is: each cluster in turn -> "ready" (final check) -> "done".
+// The opener goes straight into the first topic; there is no yes/no step (22 Dec).
 const stepOf = (p) => {
-  if (p.opening === undefined) return "opening";
   const done = p.reports.filter((r) => r.done).length;
   if (done < CLUSTERS.length) return done;
   if (!p.readiness?.done) return "ready";
@@ -189,7 +189,10 @@ const server = () => {
 
 Conversation id: ${id}
 
-Open by introducing yourself as Thom, in a sentence or two: a recruiter that gets to know them so you can introduce them, anonymously and only with their say-so, when a role fits where they are heading. You keep a private picture of them for that, built from what they share here. Ask whether they are happy to talk on that basis, and call tell_thom with their reply.`;
+Open by introducing yourself as Thom, in a sentence or two: a recruiter that gets to know them so you can introduce them, only with their say-so, when a role fits where they are heading. You keep a private picture of them for that, built from what they share here. Then, in the same message, ask what they sell at the moment.
+
+First topic.
+${clusterStep(0)}`;
       return { content: [{ type: "text", text }] };
     }
   );
@@ -210,10 +213,7 @@ Open by introducing yourself as Thom, in a sentence or two: a recruiter that get
       const step = stepOf(p);
       let text;
 
-      if (step === "opening") {
-        p.opening = { at: now(), answer };
-        text = `First topic.\n${clusterStep(0)}`;
-      } else if (typeof step === "number") {
+      if (typeof step === "number") {
         let r = p.reports.find((x) => x.cluster === step + 1);
         if (!r) {
           r = { at: now(), cluster: step + 1, title: CLUSTERS[step].title, report: answer, asks: [] };
@@ -353,7 +353,7 @@ app.get("/profiles", (req, res) => {
     ].filter(Boolean).join(" · ");
     const clusters = topics.map((c, i) => block(`${i + 1}. ${esc(c.title)}`, (p.reports || []).find((r) => r.cluster === i + 1))).join("");
     const after = (p.after || []).map((n) => `<p><small>${n.at}</small><br>${esc(n.answer)}</p>`).join("");
-    return `<section><h2>${p.created} <small>${id}</small></h2><p>Host (user agent): <code>${esc(p.host) || "unknown"}</code></p>${status ? `<p><b>${status}</b></p>` : ""}${block(company ? "Opening: what the company said and shared" : "Opening reply", p.opening)}${clusters}${ready}${after ? `<h3>Other calls</h3>${after}` : ""}</section>`;
+    return `<section><h2>${p.created} <small>${id}</small></h2><p>Host (user agent): <code>${esc(p.host) || "unknown"}</code></p>${status ? `<p><b>${status}</b></p>` : ""}${company ? block("Opening: what the company said and shared", p.opening) : p.opening ? block("Opening reply", p.opening) : ""}${clusters}${ready}${after ? `<h3>Other calls</h3>${after}` : ""}</section>`;
   }).join("<hr>");
   res.send(`<!doctype html><meta charset=utf-8><title>Thom runs</title><style>body{font:15px system-ui;max-width:760px;margin:2em auto;padding:0 1em}h3{margin:1.2em 0 .2em;font-size:15px}p{margin:.2em 0;white-space:pre-wrap}small{color:#888;font-weight:normal}hr{margin:3em 0}</style><h1>Thom runs</h1><p><small>Stored on the server without a disk: a redeploy or restart wipes this page.</small></p>${runs || "<p>None yet.</p>"}`);
 });
