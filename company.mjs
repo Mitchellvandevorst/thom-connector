@@ -226,9 +226,19 @@ const stepOf = (p) => {
 // --- Thom's small brain ---------------------------------------------------
 const SYSTEM = "You are Thom, a recruiting partner for companies hiring B2B SaaS salespeople. You never rank or score candidates. An interviewer talks with the company for you, one topic at a time, and gives you a note after each topic, saying where each point came from and whom it applies to.";
 
+// Thom looks again after each answer to its own question: at most this many questions per topic,
+// and at most this many after the six topics (Mitch, 22 Dec).
+const MAX_ASKS = 2;
+
+// A topic note plus Thom's questions on it and the interviewer's notes on the answers.
+const noteOf = (r) => r.report + (r.asks || []).filter((a) => a.answer)
+  .map((a) => `\nThom asked: ${a.asked}\nThe interviewer's note on the answer: ${a.answer}`).join("");
+
 const context = (p, exceptCluster) => {
   const notes = p.reports.filter((r) => r.cluster !== exceptCluster)
-    .map((r) => `${r.title}: ${r.report}${r.followup ? ` ${r.followup.answer}` : ""}`).join("\n\n");
+    .map((r) => `${r.title}: ${noteOf(r)}`).join("\n\n");
+  const after = (p.readiness?.asks || []).filter((a) => a.answer)
+    .map((a) => `Thom's question after the six topics: ${a.asked}\nThe interviewer's note on the company's answer:\n${a.answer}`).join("\n\n");
   return `What Thom already knew about this company before this conversation:
 ${p.known ? KNOWN[p.known] : "(nothing)"}
 
@@ -236,11 +246,7 @@ What the company said and shared at the start (including any ad, document or pas
 ${p.opening?.answer || "(none)"}
 
 Earlier notes from this conversation:
-${notes || "(none)"}${p.readiness?.followup ? `
-
-Thom's last question after the six topics: ${p.readiness.asked}
-The interviewer's note on the company's answer:
-${p.readiness.followup.answer}` : ""}`;
+${notes || "(none)"}${after ? `\n\n${after}` : ""}`;
 };
 
 const Check = z.object({
@@ -250,7 +256,7 @@ const Check = z.object({
 
 const checkTopic = async (anthropic, model, p, i) => {
   const c = topicsOf(p)[i];
-  const note = p.reports.find((r) => r.cluster === i + 1).report;
+  const note = noteOf(p.reports.find((r) => r.cluster === i + 1));
   const res = await anthropic.messages.parse({
     model,
     max_tokens: 4000,
@@ -269,7 +275,7 @@ ${context(p, i + 1)}
 The interviewer's note on this topic:
 ${note}
 
-Is one of the things Thom needs for this topic still missing or contradicted? A job description, ad or document is enough, except that what someone must bring and where the company is flexible, the pay, and the location and working arrangement need the company's own word, not only a document or an earlier role. Things that can stay unknown may stay unknown. Something the company said doesn't apply, has no particular requirement for, or hasn't decided yet, is answered: leave it open. If one thing is missing, name the single most useful one as a short instruction for the interviewer. Otherwise the topic is complete.`,
+Is one of the things Thom needs for this topic still missing or contradicted? A job description, ad or document is enough, except that what someone must bring and where the company is flexible, the pay, and the location and working arrangement need the company's own word, not only a document or an earlier role. Things that can stay unknown may stay unknown. Something the company said doesn't apply, has no particular requirement for, or hasn't decided yet, is answered: leave it open. If something is missing, name only the single most useful one thing, never two in one instruction, as a short instruction for the interviewer. Otherwise the topic is complete.`,
     }],
   });
   return res.parsed_output;
@@ -290,7 +296,7 @@ const checkReady = async (anthropic, model, p) => {
       role: "user",
       content: `${context(p)}
 
-Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening with a working title; for a company Thom didn't know before, its rough size and roughly where it is heading in the next year or two; the role's mandate and selling context, including the size of the customer companies, an indicative deal size range, a rough sales cycle length and a rough deal volume ("not known yet" counts as an answer); the growth and development the role offers; ownership and support; who the role reports to; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; the language used with customers; when they'd like someone to start and how flexible they are on notice period; no material contradiction left. A job description, ad or document is enough for these, except that the real requirements and flexibility, the package, and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact.`,
+Can Thom start a meaningful search for this role now? It can if all six topics are understood well enough: an identifiable opening with a working title; for a company Thom didn't know before, its rough size and roughly where it is heading in the next year or two; the role's mandate and selling context, including the size of the customer companies, an indicative deal size range, a rough sales cycle length and a rough deal volume ("not known yet" counts as an answer); the growth and development the role offers; ownership and support; who the role reports to; the working environment; real requirements and flexibility; a credible package or range; the location and working arrangement; the language used with customers; when they'd like someone to start and how flexible they are on notice period; no material contradiction left. A job description, ad or document is enough for these, except that the real requirements and flexibility, the package, and the location and working arrangement need the company's own word. Optional details may stay unknown, and a point the company says is undecided stays open: neither blocks the search. If Thom can't start, name the single question with the most impact, about one thing only, never two in one question.`,
     }],
   });
   return res.parsed_output;
@@ -355,12 +361,17 @@ ${topicText(p, 0)}`
       } else if (typeof step === "number") {
         let r = p.reports.find((x) => x.cluster === step + 1);
         if (!r) {
-          r = { at: now(), cluster: step + 1, title: topicsOf(p)[step].title, report: answer };
+          r = { at: now(), cluster: step + 1, title: topicsOf(p)[step].title, report: answer, asks: [] };
           p.reports.push(r);
+        } else {
+          Object.assign(r.asks[r.asks.length - 1], { answered_at: now(), answer });
+        }
+        // Thom looks at the topic again after each answer, up to MAX_ASKS questions.
+        if (r.asks.length < MAX_ASKS) {
           try {
             const check = await checkTopic(anthropic, model, p, step);
             if (check && !check.complete && check.missing) {
-              r.asked_back = check.missing;
+              r.asks.push({ at: now(), asked: check.missing });
               save();
               return { content: [{ type: "text", text: `Noted. Before the next topic, one thing is still missing: ${check.missing.trim().replace(/[.]+$/, "")}. Ask about it in your own words, then call tell_thom with what they said.` }] };
             }
@@ -368,8 +379,6 @@ ${topicText(p, 0)}`
             r.check_error = String(e?.message || e);
             console.error("company check failed:", r.check_error);
           }
-        } else {
-          r.followup = { at: now(), answer };
         }
         r.done = true;
         if (step + 1 < topicsOf(p).length) {
@@ -378,7 +387,8 @@ ${topicText(p, 0)}`
           text = await readiness(p, conversation_id);
         }
       } else if (step === "ready") {
-        p.readiness.followup = { at: now(), answer };
+        const a = p.readiness.asks[p.readiness.asks.length - 1];
+        Object.assign(a, { answered_at: now(), answer });
         text = await readiness(p, conversation_id);
       } else {
         (p.after ??= []).push({ at: now(), answer });
@@ -389,10 +399,9 @@ ${topicText(p, 0)}`
     }
   );
 
-  // After the last topic: can Thom start a meaningful search? One more question at most.
+  // After the last topic: can Thom start a meaningful search? Up to MAX_ASKS questions, one thing each.
   const readiness = async (p, id) => {
-    const first = !p.readiness;
-    p.readiness ??= { checks: [] };
+    p.readiness ??= { checks: [], asks: [] };
     let res;
     try {
       res = await checkReady(anthropic, model, p);
@@ -408,8 +417,8 @@ ${topicText(p, 0)}`
       p.link_given = now();
       return closeText(p, `${baseUrl}/join/${id}`);
     }
-    if (first) {
-      p.readiness.asked = res.question;
+    if (p.readiness.asks.length < MAX_ASKS) {
+      p.readiness.asks.push({ at: now(), asked: res.question });
       return `Noted. Before Thom can start looking, one thing is still missing: ${res.question.trim().replace(/[.]+$/, "")}. Ask about it in your own words, then call tell_thom with what they said.`;
     }
     p.readiness.done = true;
