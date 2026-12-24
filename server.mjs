@@ -17,6 +17,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { companyServer, COMPANY_TOPICS } from "./company.mjs";
+import { accountProof } from "./account-proof.mjs";
 
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = process.env.DATA_FILE || "./profiles.json";
@@ -312,6 +313,14 @@ app.post("/company/mcp", async (req, res) => {
   await t.handleRequest(req, res, req.body);
 });
 app.get("/company/mcp", (_req, res) => res.status(405).end());
+
+// Account recognition proof: a third, separate connector at /proof/mcp with its own data file.
+// The file lives on the Render disk once that is mounted at /var/data; without it, a restart wipes it.
+app.use(accountProof({
+  baseUrl: BASE_URL,
+  viewKey: VIEW_KEY,
+  dataFile: process.env.PROOF_DATA_FILE || (existsSync("/var/data") ? "/var/data/account-proof.json" : "./account-proof.json"),
+}));
 
 // Test job ad for the company link test (invented company).
 const SENDARA_AD = readFileSync(new URL("./ads/sendara.html", import.meta.url), "utf8");
